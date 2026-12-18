@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Freezer Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#EAF1F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1B21" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Gochi+Hand&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EAF1F4; --surface:#F8FBFC; --line:#C9D8DF; --ink:#18303D; --muted:#56707C;
+  --tape:#EFE2BC; --marker:#1F2A33;
+  --red:#A93527; --amber:#8F5A00; --ok:#24685A;
+  --red-bg:#F6DEDA; --amber-bg:#F5E8CB; --ok-bg:#D8ECE6;
+  --accent:#1E5A78; --accent-ink:#FFFFFF;
+  --chip:#DCE7EC;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0E1B21; --surface:#15262E; --line:#29404B; --ink:#E2ECF0; --muted:#98AFB9;
+    --tape:#D9CA9E; --marker:#1F2A33;
+    --red:#F29587; --amber:#EBBC62; --ok:#80D0BB;
+    --red-bg:#3B201C; --amber-bg:#392D14; --ok-bg:#15322B;
+    --accent:#84C3E2; --accent-ink:#0E1B21;
+    --chip:#1D323B;
+    color-scheme: dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size:16px; line-height:1.45;
+  padding-bottom:calc(150px + env(safe-area-inset-bottom));
+}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.app{max-width:520px;margin:0 auto;padding:0 18px}
+.top{padding:28px 0 10px}
+.top h1{
+  margin:0;font-family:"Gochi Hand","Comic Sans MS",cursive;font-weight:400;
+  font-size:2.6rem;line-height:1;letter-spacing:.01em;
+}
+.summary{margin:.45rem 0 0;color:var(--muted)}
+
+.banner{background:var(--amber-bg);color:var(--ink);border-left:4px solid var(--amber);padding:.7rem .9rem;margin:8px 0;border-radius:0 6px 6px 0;font-size:.95rem}
+
+.tools{padding:10px 0 4px}
+.toolrow{display:flex;gap:8px}
+.toolrow input,.toolrow select{
+  background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.6rem .75rem;min-height:44px
+}
+.toolrow input{flex:1;min-width:0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;border:0;background:var(--chip);border-radius:999px;padding:.4rem .85rem;cursor:pointer;font-size:.92rem;min-height:36px
+}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+
+.list{list-style:none;margin:0;padding:0}
+.item{
+  display:grid;grid-template-columns:1fr auto;gap:.3rem 1rem;align-items:start;
+  padding:18px 0 16px;border-bottom:1px solid var(--line)
+}
+.tape{
+  --tilt:-1deg;
+  display:inline-block;max-width:100%;text-align:left;cursor:pointer;
+  border:0;background:var(--tape);color:var(--marker);
+  font-family:"Gochi Hand","Comic Sans MS",cursive;font-size:1.45rem;line-height:1.15;
+  padding:.22rem .85rem .14rem;margin:0 0 .35rem -2px;
+  transform:rotate(var(--tilt));
+  clip-path:polygon(0 6%,3% 0,30% 3%,62% 0,97% 4%,100% 0,98% 28%,100% 52%,98% 77%,100% 100%,70% 97%,35% 100%,3% 96%,0 100%,2% 72%,0 48%,2% 24%);
+}
+.tape:hover{filter:brightness(.97)}
+.meta,.dates,.notes{margin:.1rem 0 0;font-size:.93rem;color:var(--muted)}
+.dates{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .8rem}
+.notes{font-style:italic}
+.pill{display:inline-block;padding:.08rem .55rem;border-radius:5px;font-size:.85rem;font-weight:700}
+.pill.red{background:var(--red-bg);color:var(--red)}
+.pill.amber{background:var(--amber-bg);color:var(--amber)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.right{display:flex;flex-direction:column;align-items:flex-end;gap:.45rem;padding-top:.2rem}
+.qty{margin:0;text-align:right;line-height:1}
+.qty strong{display:block;font-size:1.6rem}
+.qty span{font-size:.85rem;color:var(--muted)}
+.out{
+  border:1.5px solid var(--ink);background:transparent;border-radius:8px;
+  padding:.4rem .7rem;min-height:40px;cursor:pointer;font-weight:700;font-size:.92rem
+}
+.out:hover{background:var(--chip)}
+
+.empty{text-align:center;padding:48px 10px}
+.empty h2{font-family:"Gochi Hand","Comic Sans MS",cursive;font-weight:400;font-size:1.8rem;margin:0 0 .4rem}
+.empty p{color:var(--muted);margin:0 auto 1.2rem;max-width:34ch}
+.empty .actions{justify-content:center}
+
+.h-day{margin:22px 0 4px;font-size:.95rem;color:var(--muted);font-weight:700}
+.h-list{list-style:none;margin:0;padding:0}
+.h-item{display:flex;gap:.7rem;align-items:baseline;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.h-mark{flex:none;width:1.6rem;height:1.6rem;border-radius:50%;display:inline-grid;place-items:center;font-weight:700;font-size:1rem;transform:translateY(.25rem)}
+.h-mark.in{background:var(--ok-bg);color:var(--ok)}
+.h-mark.out{background:var(--chip);color:var(--ink)}
+.h-mark.waste{background:var(--red-bg);color:var(--red)}
+.h-text{margin:0}
+.h-foot{margin:28px 0 0;text-align:center}
+
+.fab{
+  position:fixed;right:max(18px, calc(50% - 260px + 18px));
+  bottom:calc(78px + env(safe-area-inset-bottom));
+  background:var(--accent);color:var(--accent-ink);border:0;border-radius:16px;
+  padding:.95rem 1.3rem;font-weight:700;font-size:1rem;cursor:pointer;
+  box-shadow:0 6px 18px rgba(14,40,55,.28)
+}
+.nav{
+  position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);
+  display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)
+}
+.nav button{
+  flex:1;max-width:173px;border:0;background:transparent;padding:.95rem .4rem;cursor:pointer;
+  color:var(--muted);font-weight:700;border-top:3px solid transparent;margin-top:-1px
+}
+.nav button[aria-current="page"]{color:var(--ink);border-top-color:var(--accent)}
+.badge{display:inline-block;min-width:1.4rem;padding:0 .35rem;border-radius:999px;background:var(--amber-bg);color:var(--amber);font-size:.8rem;line-height:1.4rem}
+
+dialog{
+  border:0;padding:0;margin:auto auto 0;width:100%;max-width:520px;max-height:92vh;
+  background:var(--surface);color:var(--ink);border-radius:18px 18px 0 0
+}
+dialog::backdrop{background:rgba(8,20,26,.5)}
+@media (prefers-reduced-motion:no-preference){
+  dialog[open]{animation:rise .18s ease-out}
+  @keyframes rise{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+}
+.sheet-body{padding:22px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.sheet-body h2{margin:0;font-size:1.3rem}
+.sub{margin:-6px 0 0;color:var(--muted)}
+.sheet-body label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:.92rem;min-width:0}
+.sheet-body input,.sheet-body select,.sheet-body textarea{
+  font-weight:400;font-size:1rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem .7rem;min-height:44px;width:100%
+}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hint{margin:-6px 0 0;font-size:.88rem;color:var(--muted)}
+.err{margin:0;color:var(--red);font-weight:700;font-size:.92rem}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.sheet-body .actions{justify-content:flex-end}
+.primary,.ghost{border-radius:10px;padding:.7rem 1.1rem;min-height:46px;font-weight:700;cursor:pointer}
+.primary{background:var(--accent);color:var(--accent-ink);border:0}
+.ghost{background:transparent;border:1.5px solid var(--line)}
+.link{background:none;border:0;padding:.4rem;cursor:pointer;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.link.danger{color:var(--red)}
+.danger-row{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+.center{align-self:center}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:46px;height:46px;flex:none;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:1.4rem;cursor:pointer}
+.stepper input{text-align:center;font-size:1.2rem!important}
+.stepper span{font-weight:400;color:var(--muted)}
+
+.toast{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));
+  width:min(480px, calc(100% - 32px));background:var(--ink);color:var(--bg);
+  border-radius:10px;padding:.75rem .9rem;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:5
+}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:var(--bg);font-weight:700;text-decoration:underline;cursor:pointer;padding:.3rem}
+.loading{padding:40px 0;text-align:center;color:var(--muted)}
+.installbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.6rem .6rem .6rem .9rem;margin:8px 0}
+.installbar[hidden]{display:none}
+.backup{margin:30px 0 0;padding:18px 0 0;border-top:2px solid var(--line)}
+.backup h2{margin:0 0 .3rem;font-size:1.05rem}
+.backup p{margin:0 0 .8rem;color:var(--muted);font-size:.93rem}
+.backup .actions{margin-bottom:.6rem}
+@media (max-width:380px){ .two{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>My freezer</h1>
+    <p id="summary" class="summary">Opening your freezer…</p>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <div id="installBar" class="installbar" hidden><span>Add Freezer Tracker to your home screen.</span><button type="button" class="primary" id="installBtn">Install app</button></div>
+  <section id="tools" class="tools">
+    <div class="toolrow">
+      <label class="sr" for="q">Search items</label>
+      <input id="q" type="search" placeholder="Search items" autocomplete="off">
+      <label class="sr" for="sort">Sort by</label>
+      <select id="sort">
+        <option value="exp">Expires soonest</option>
+        <option value="added">Recently added</option>
+        <option value="name">Name A to Z</option>
+      </select>
+    </div>
+    <div id="chips" class="chips" role="group" aria-label="Filter by category"></div>
+  </section>
+  <main id="main"><p class="loading">Opening your freezer…</p></main>
+</div>
+
+<button id="fab" class="fab" data-act="add">+ Add item</button>
+<nav class="nav" aria-label="Sections">
+  <button data-view="freezer" aria-current="page">Freezer</button>
+  <button data-view="soon">Use soon <span id="soonCount" class="badge" hidden></span></button>
+  <button data-view="history">History</button>
+</nav>
+
+<dialog id="sheet" aria-label="Item details"></dialog>
+<div id="toast" class="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" type="button">Undo</button></div>
+
+<datalist id="locs">
+  <option value="Top drawer"><option value="Middle drawer"><option value="Bottom drawer"><option value="Door"><option value="Chest freezer">
+</datalist>
+
+<script>
+const STORE_KEY = 'freezer-data';
+const CATS = [
+  {name:'Meat', months:4}, {name:'Poultry', months:6}, {name:'Fish', months:3},
+  {name:'Vegetables', months:8}, {name:'Fruit', months:8}, {name:'Bread & baking', months:3},
+  {name:'Leftovers', months:3}, {name:'Ice cream & desserts', months:2}, {name:'Other', months:3}
+];
+const UNITS = ['portions','bags','packs','pieces','containers','g','kg'];
+const SOON_DAYS = 14;
+
+let data = {items:[], history:[]};
+let loaded = false;
+let canSave = true;
+let view = 'freezer';
+let query = '';
+let sortBy = 'exp';
+let catFilter = 'All';
+let autoExpiry = false;
+
+const $ = s => document.querySelector(s);
+const sheet = $('#sheet');
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const todayIso = () => iso(today());
+const shiftDays = n => { const d = today(); d.setDate(d.getDate()+n); return iso(d); };
+const daysUntil = s => Math.round((parse(s) - today()) / 86400000);
+function addMonths(s, m){
+  const d = parse(s); const day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth()+m);
+  const last = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return iso(d);
+}
+function fmtDate(s){
+  const d = parse(s); const opts = {day:'numeric', month:'short'};
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString(undefined, opts);
+}
+const fmtNum = q => String(+(+q).toFixed(2));
+const isWeight = u => u === 'g' || u === 'kg';
+const singular = u => isWeight(u) ? u : u.replace(/s$/, '');
+const fmtQty = (q,u) => `${fmtNum(q)} ${Number(q) === 1 ? singular(u) : u}`;
+const catMonths = name => (CATS.find(c => c.name === name) || CATS[CATS.length-1]).months;
+function tilt(id){ let h = 0; for (const c of id) h = (h*31 + c.charCodeAt(0)) % 1000; return (-1.6 + (h/1000)*2.8).toFixed(2); }
+function status(exp){
+  const n = daysUntil(exp);
+  if (n < 0) return {cls:'red', text: n === -1 ? 'Expired yesterday' : `Expired ${-n} days ago`};
+  if (n === 0) return {cls:'red', text:'Expires today'};
+  if (n <= SOON_DAYS) return {cls:'amber', text: n === 1 ? '1 day left' : `${n} days left`};
+  if (n <= 60) return {cls:'ok', text:`${n} days left`};
+  const mo = Math.round(n/30.4);
+  return {cls:'ok', text:`About ${mo} months left`};
+}
+const soonItems = () => data.items.filter(i => daysUntil(i.expires) <= SOON_DAYS).sort((a,b) => a.expires.localeCompare(b.expires));
+
+/* ---------- storage (saved on this phone) ---------- */
+const LS_KEY = 'freezer-tracker-data-v1';
+let store = null;
+try { const t = '__ft_test'; window.localStorage.setItem(t, '1'); window.localStorage.removeItem(t); store = window.localStorage; } catch (e) { store = null; }
+
+async function load(){
+  if (!store){
+    canSave = false;
+    showBanner('This preview can\u2019t save. Once the app is on your phone, your list is saved on the phone.');
+  } else {
+    try {
+      const raw = store.getItem(LS_KEY);
+      if (raw){
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items)) data = {items: parsed.items, history: parsed.history || []};
+      }
+    } catch (e) {
+      canSave = false;
+      showBanner('Your saved list couldn\u2019t be read, so saving is paused to protect it. Restore from a backup in the History tab, or reopen the app.');
+    }
+    // Ask the browser to keep this data even when the phone is low on space
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }
+  loaded = true;
+  render();
+}
+async function save(){
+  if (!canSave || !store) return;
+  try { store.setItem(LS_KEY, JSON.stringify(data)); }
+  catch (e) { console.error('Save failed:', e); showBanner('The last change couldn\u2019t be saved. Back up your list from the History tab.'); }
+}
+
+/* ---------- backup and restore ---------- */
+function backupFile(){
+  const blob = new Blob([JSON.stringify({app:'freezer-tracker', version:1, saved:new Date().toISOString(), ...data}, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `freezer-backup-${todayIso()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function pickRestore(){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.addEventListener('change', () => {
+    const file = inp.files && inp.files[0]; if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      let parsed;
+      try { parsed = JSON.parse(r.result); } catch (e) { parsed = null; }
+      if (!parsed || !Array.isArray(parsed.items)){
+        confirmSheet('That file isn\u2019t a freezer backup', 'Choose a file named like freezer-backup-2026-12-18.json.', 'OK', false, () => {});
+        return;
+      }
+      confirmSheet('Restore this backup?', `It has ${parsed.items.length} items and replaces what\u2019s in the app now.`, 'Restore', false, () => {
+        canSave = !!store;
+        $('#banner').hidden = true;
+        mutate(() => { data = {items: parsed.items, history: parsed.history || []}; }, `Restored ${parsed.items.length} items`);
+      });
+    };
+    r.readAsText(file);
+  });
+  inp.click();
+}
+
+function showBanner(msg){ const b = $('#banner'); b.textContent = msg; b.hidden = false; }
+
+/* ---------- mutations with undo ---------- */
+let toastTimer = null, undoSnap = null;
+function mutate(fn, message){
+  const snap = JSON.stringify(data);
+  fn();
+  save(); render();
+  undoSnap = snap;
+  $('#toastMsg').textContent = message;
+  $('#toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('#toast').hidden = true; undoSnap = null; }, 6000);
+}
+$('#toastUndo').addEventListener('click', () => {
+  if (!undoSnap) return;
+  data = JSON.parse(undoSnap); undoSnap = null;
+  $('#toast').hidden = true; save(); render();
+});
+function log(type, it, qty){
+  data.history.push({id:uid(), ts:Date.now(), date:todayIso(), type, name:it.name, qty, unit:it.unit});
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  if (!loaded) return;
+  const n = data.items.length, s = soonItems().length;
+  $('#summary').textContent = n === 0
+    ? 'Nothing logged yet.'
+    : `${n} ${n === 1 ? 'item' : 'items'} in your freezer.` + (s ? ` ${s} ${s === 1 ? 'needs' : 'need'} using soon.` : ' Nothing needs using soon.');
+  const badge = $('#soonCount'); badge.textContent = s; badge.hidden = s === 0;
+  document.querySelectorAll('.nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.view === view));
+  document.querySelectorAll('.nav button[aria-current]').forEach(b => b.setAttribute('aria-current','page'));
+  $('#tools').hidden = view !== 'freezer' || n === 0;
+  $('#fab').hidden = view === 'history';
+  if (view === 'freezer') renderFreezer();
+  else if (view === 'soon') renderSoon();
+  else renderHistory();
+}
+function renderChips(){
+  const present = CATS.map(c => c.name).filter(c => data.items.some(i => i.category === c));
+  if (catFilter !== 'All' && !present.includes(catFilter)) catFilter = 'All';
+  $('#chips').innerHTML = ['All', ...present].map(c =>
+    `<button class="chip" data-act="chip" data-cat="${esc(c)}" aria-pressed="${c === catFilter}">${esc(c)}</button>`).join('');
+}
+function itemRow(it){
+  const st = status(it.expires);
+  const meta = [it.location, it.category].filter(Boolean).map(esc).join(', ');
+  return `<li class="item">
+    <div>
+      <button class="tape" style="--tilt:${tilt(it.id)}deg" data-act="edit" data-id="${it.id}" aria-label="Edit ${esc(it.name)}">${esc(it.name)}</button>
+      ${meta ? `<p class="meta">${meta}</p>` : ''}
+      <p class="dates"><span>In ${fmtDate(it.added)}</span><span>Expires ${fmtDate(it.expires)}</span><span class="pill ${st.cls}">${st.text}</span></p>
+      ${it.notes ? `<p class="notes">${esc(it.notes)}</p>` : ''}
+    </div>
+    <div class="right">
+      <p class="qty"><strong>${fmtNum(it.qty)}</strong><span>${esc(Number(it.qty) === 1 ? singular(it.unit) : it.unit)}</span></p>
+      <button class="out" data-act="take" data-id="${it.id}">Take out</button>
+    </div>
+  </li>`;
+}
+function renderFreezer(){
+  const main = $('#main');
+  if (data.items.length === 0){
+    main.innerHTML = `<div class="empty">
+      <h2>Your freezer list is empty</h2>
+      <p>Add what\u2019s in your freezer now, or load some sample items to see how the app works.</p>
+      <div class="actions"><button class="primary" data-act="add">Add item</button><button class="ghost" data-act="samples">Load sample items</button></div>
+      <p style="margin-top:1rem"><button class="link" data-act="restore">Restore from a backup file</button></p>
+    </div>`;
+    return;
+  }
+  renderChips();
+  const q = query.trim().toLowerCase();
+  let list = data.items.filter(i =>
+    (catFilter === 'All' || i.category === catFilter) &&
+    (!q || [i.name, i.notes, i.location, i.category].join(' ').toLowerCase().includes(q)));
+  list.sort((a,b) => sortBy === 'exp' ? a.expires.localeCompare(b.expires)
+    : sortBy === 'added' ? b.added.localeCompare(a.added) || b.created - a.created
+    : a.name.localeCompare(b.name));
+  main.innerHTML = list.length
+    ? `<ul class="list">${list.map(itemRow).join('')}</ul>`
+    : `<div class="empty"><h2>No matches</h2><p>Nothing in ${catFilter === 'All' ? 'your freezer' : esc(catFilter.toLowerCase())} matches \u201c${esc(query)}\u201d.</p><div class="actions"><button class="ghost" data-act="clearsearch">Clear search</button></div></div>`;
+}
+function renderSoon(){
+  const list = soonItems();
+  $('#main').innerHTML = list.length
+    ? `<ul class="list">${list.map(itemRow).join('')}</ul>`
+    : `<div class="empty"><h2>All good for now</h2><p>Nothing expires in the next ${SOON_DAYS} days. Items show up here two weeks before their expiry date.</p></div>`;
+}
+function historyText(h){
+  const q = fmtQty(h.qty, h.unit), n = esc(h.name);
+  switch (h.type){
+    case 'added': return `Added ${q} of ${n}`;
+    case 'took': return `Took out ${q} of ${n}`;
+    case 'usedup': return `Took out the last ${q} of ${n}`;
+    case 'discarded': return `Threw away ${q} of ${n}`;
+    case 'deleted': return `Removed ${n} from the list`;
+    default: return n;
+  }
+}
+function dayLabel(s){
+  const n = daysUntil(s);
+  if (n === 0) return 'Today';
+  if (n === -1) return 'Yesterday';
+  return parse(s).toLocaleDateString(undefined, {weekday:'long', day:'numeric', month:'long'});
+}
+function backupSection(){
+  return `<section class="backup">
+    <h2>Back up your list</h2>
+    <p>Your list is saved only on this phone. Save a backup file now and then, especially before switching phones.</p>
+    <div class="actions"><button class="ghost" data-act="backup">Save backup file</button><button class="ghost" data-act="restore">Restore from file</button></div>
+    <button class="link danger" data-act="reset">Clear all items and history</button>
+  </section>`;
+}
+function renderHistory(){
+  const hs = [...data.history].sort((a,b) => b.date.localeCompare(a.date) || b.ts - a.ts);
+  if (!hs.length){
+    $('#main').innerHTML = `<div class="empty"><h2>No history yet</h2><p>Everything you add, take out or throw away is logged here with the date.</p></div>` + backupSection();
+    return;
+  }
+  let html = '', cur = null;
+  for (const h of hs){
+    if (h.date !== cur){
+      if (cur !== null) html += '</ul>';
+      cur = h.date;
+      html += `<h2 class="h-day">${dayLabel(h.date)}</h2><ul class="h-list">`;
+    }
+    const kind = h.type === 'added' ? 'in' : (h.type === 'discarded' || h.type === 'deleted') ? 'waste' : 'out';
+    const sym = kind === 'in' ? '+' : kind === 'waste' ? '\u00d7' : '\u2212';
+    html += `<li class="h-item"><span class="h-mark ${kind}" aria-hidden="true">${sym}</span><p class="h-text">${historyText(h)}</p></li>`;
+  }
+  html += '</ul>' + backupSection();
+  $('#main').innerHTML = html;
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html, label){
+  sheet.innerHTML = html;
+  sheet.setAttribute('aria-label', label);
+  if (!sheet.open) sheet.showModal();
+  const first = sheet.querySelector('input, select, textarea');
+  if (first) first.focus();
+}
+sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
+
+function itemForm(it){
+  const isNew = !it;
+  const v = it || {name:'', category:'Meat', qty:1, unit:'portions', location:'', added:todayIso(), expires:addMonths(todayIso(), catMonths('Meat')), notes:''};
+  autoExpiry = isNew;
+  openSheet(`<form id="itemForm" class="sheet-body" novalidate>
+    <h2>${isNew ? 'Add to freezer' : 'Edit item'}</h2>
+    <label>Name<input name="name" value="${esc(v.name)}" placeholder="e.g. Chicken thighs" autocomplete="off"></label>
+    <div class="two">
+      <label>Category<select name="category">${CATS.map(c => `<option ${c.name === v.category ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      <label>Where in the freezer<input name="location" list="locs" value="${esc(v.location)}" placeholder="e.g. Top drawer"></label>
+    </div>
+    <div class="two">
+      <label>Quantity<input name="qty" type="number" inputmode="decimal" min="0" step="any" value="${fmtNum(v.qty)}"></label>
+      <label>Unit<select name="unit">${UNITS.map(u => `<option ${u === v.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
+    </div>
+    <div class="two">
+      <label>Date put in<input name="added" type="date" value="${v.added}"></label>
+      <label>Expiry date<input name="expires" type="date" value="${v.expires}"></label>
+    </div>
+    <p id="expHint" class="hint"></p>
+    <label>Notes<textarea name="notes" rows="2" placeholder="e.g. cooked, enough for 2 dinners">${esc(v.notes)}</textarea></label>
+    <p id="formErr" class="err" hidden></p>
+    <div class="actions">
+      <button type="button" class="ghost" data-act="close">Cancel</button>
+      <button type="submit" class="primary">${isNew ? 'Add to freezer' : 'Save changes'}</button>
+    </div>
+    ${isNew ? '' : `<div class="danger-row"><button type="button" class="link danger" data-act="discard" data-id="${it.id}">Throw away</button><button type="button" class="link" data-act="delete" data-id="${it.id}">Remove from list</button></div>`}
+  </form>`, isNew ? 'Add to freezer' : 'Edit item');
+
+  const f = $('#itemForm');
+  const updateHint = () => {
+    const m = catMonths(f.category.value);
+    $('#expHint').innerHTML = autoExpiry
+      ? `Suggested: ${m} months for ${esc(f.category.value.toLowerCase())}. Change it if the package says otherwise.`
+      : `Using your own expiry date. <button type="button" class="link" data-act="suggest">Use suggested (${m} months)</button>`;
+  };
+  const applyAuto = () => { if (autoExpiry && f.added.value) f.expires.value = addMonths(f.added.value, catMonths(f.category.value)); updateHint(); };
+  f.category.addEventListener('change', applyAuto);
+  f.added.addEventListener('change', applyAuto);
+  f.expires.addEventListener('input', () => { autoExpiry = false; updateHint(); });
+  updateHint();
+
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const err = $('#formErr');
+    const name = f.name.value.trim(), qty = Number(f.qty.value);
+    let msg = '';
+    if (!name) msg = 'Enter a name for the item.';
+    else if (!(qty > 0)) msg = 'Enter a quantity above 0.';
+    else if (!f.added.value || !f.expires.value) msg = 'Enter both dates.';
+    else if (f.expires.value < f.added.value) msg = 'The expiry date is before the date put in.';
+    if (msg){ err.textContent = msg; err.hidden = false; return; }
+    const vals = {name, category:f.category.value, qty, unit:f.unit.value, location:f.location.value.trim(), added:f.added.value, expires:f.expires.value, notes:f.notes.value.trim()};
+    sheet.close();
+    if (isNew){
+      mutate(() => {
+        const item = {id:uid(), created:Date.now(), ...vals};
+        data.items.push(item); log('added', item, qty);
+      }, `Added ${fmtQty(qty, vals.unit)} of ${name}`);
+    } else {
+      mutate(() => { Object.assign(data.items.find(i => i.id === it.id), vals); }, `Saved changes to ${name}`);
+    }
+  });
+}
+
+function takeForm(it){
+  const w = isWeight(it.unit);
+  const step = it.unit === 'g' ? 50 : it.unit === 'kg' ? 0.1 : 1;
+  const def = Math.min(it.unit === 'g' ? 100 : it.unit === 'kg' ? 0.5 : 1, it.qty);
+  openSheet(`<form id="takeForm" class="sheet-body" novalidate>
+    <h2>Take out ${esc(it.name)}</h2>
+    <p class="sub">You have ${fmtQty(it.qty, it.unit)}.</p>
+    <label for="amt">How much are you taking out?</label>
+    <div class="stepper">
+      <button type="button" data-step="-1" aria-label="Less">\u2212</button>
+      <input id="amt" name="amt" type="number" inputmode="decimal" min="0" step="any" value="${fmtNum(def)}">
+      <span>${esc(w ? it.unit : it.unit)}</span>
+      <button type="button" data-step="1" aria-label="More">+</button>
+    </div>
+    <p id="takeErr" class="err" hidden></p>
+    <div class="actions">
+      <button type="button" class="ghost" data-act="takeall" data-id="${it.id}">Take out all</button>
+      <button type="submit" class="primary">Take out</button>
+    </div>
+    <button type="button" class="link center" data-act="close">Cancel</button>
+  </form>`, `Take out ${it.name}`);
+  const f = $('#takeForm');
+  f.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+    const next = +(Number(f.amt.value || 0) + step * Number(b.dataset.step)).toFixed(2);
+    f.amt.value = fmtNum(Math.max(step, Math.min(it.qty, next)));
+  }));
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const amt = Number(f.amt.value);
+    const err = $('#takeErr');
+    if (!(amt > 0)){ err.textContent = 'Enter an amount above 0.'; err.hidden = false; return; }
+    if (amt > it.qty + 1e-9){ err.textContent = `You only have ${fmtQty(it.qty, it.unit)}.`; err.hidden = false; return; }
+    sheet.close();
+    takeOut(it.id, amt);
+  });
+}
+function takeOut(id, amt){
+  const it = data.items.find(i => i.id === id); if (!it) return;
+  const all = amt >= it.qty - 1e-9;
+  mutate(() => {
+    if (all){ log('usedup', it, it.qty); data.items = data.items.filter(i => i.id !== id); }
+    else { it.qty = +(it.qty - amt).toFixed(2); log('took', it, amt); }
+  }, all ? `Took out the last of ${it.name}` : `Took out ${fmtQty(amt, it.unit)} of ${it.name}`);
+}
+function confirmSheet(title, body, label, danger, onYes){
+  openSheet(`<div class="sheet-body">
+    <h2>${esc(title)}</h2><p class="sub">${esc(body)}</p>
+    <div class="actions"><button type="button" class="ghost" data-act="close">Cancel</button><button type="button" class="primary" id="yesBtn" ${danger ? 'style="background:var(--red);color:var(--surface)"' : ''}>${esc(label)}</button></div>
+  </div>`, title);
+  $('#yesBtn').focus();
+  $('#yesBtn').addEventListener('click', () => { sheet.close(); onYes(); });
+}
+
+/* ---------- sample data ---------- */
+function loadSamples(){
+  const S = [
+    ['Chicken thighs','Poultry',4,'portions','Top drawer',-20,150,''],
+    ['Beef mince','Meat',2,'packs','Middle drawer',-110,10,'500 g per pack'],
+    ['Salmon fillets','Fish',3,'pieces','Top drawer',-95,-3,''],
+    ['Frozen peas','Vegetables',1,'bags','Bottom drawer',-40,200,''],
+    ['Bolognese sauce','Leftovers',2,'containers','Middle drawer',-80,6,'Enough for 2 dinners'],
+    ['Sourdough, sliced','Bread & baking',1,'bags','Bottom drawer',-10,80,''],
+    ['Vanilla ice cream','Ice cream & desserts',1,'containers','Door',-30,30,''],
+    ['Raspberries','Fruit',300,'g','Bottom drawer',-60,180,'For smoothies']
+  ];
+  mutate(() => {
+    S.forEach(([name,category,qty,unit,location,a,e,notes], i) => {
+      const item = {id:uid()+i, created:Date.now()+i, name, category, qty, unit, location, added:shiftDays(a), expires:shiftDays(e), notes};
+      data.items.push(item);
+      data.history.push({id:uid()+'h'+i, ts:Date.now()+i, date:item.added, type:'added', name, qty: name === 'Chicken thighs' ? 6 : qty, unit});
+    });
+    data.history.push({id:uid()+'t', ts:Date.now()+20, date:shiftDays(-6), type:'took', name:'Chicken thighs', qty:2, unit:'portions'});
+    data.history.push({id:uid()+'u', ts:Date.now()+21, date:shiftDays(-2), type:'usedup', name:'Fish fingers', qty:1, unit:'packs'});
+  }, 'Loaded 8 sample items');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b){
+    const act = b.dataset.act, it = data.items.find(i => i.id === b.dataset.id);
+    switch (act){
+      case 'add': itemForm(null); break;
+      case 'edit': if (it) itemForm(it); break;
+      case 'take': if (it) takeForm(it); break;
+      case 'takeall': if (it){ sheet.close(); takeOut(it.id, it.qty); } break;
+      case 'close': sheet.close(); break;
+      case 'suggest': {
+        const f = $('#itemForm'); autoExpiry = true;
+        f.expires.value = addMonths(f.added.value || todayIso(), catMonths(f.category.value));
+        f.category.dispatchEvent(new Event('change'));
+        break;
+      }
+      case 'discard': if (it) confirmSheet(`Throw away ${it.name}?`, `This removes all ${fmtQty(it.qty, it.unit)} and logs it as thrown away in your history.`, 'Throw away', true,
+        () => mutate(() => { log('discarded', it, it.qty); data.items = data.items.filter(i => i.id !== it.id); }, `Threw away ${it.name}`)); break;
+      case 'delete': if (it) confirmSheet(`Remove ${it.name} from the list?`, 'Use this if you added it by mistake. It isn\u2019t counted as used or thrown away.', 'Remove', false,
+        () => mutate(() => { log('deleted', it, it.qty); data.items = data.items.filter(i => i.id !== it.id); }, `Removed ${it.name}`)); break;
+      case 'samples': loadSamples(); break;
+      case 'backup': backupFile(); break;
+      case 'restore': pickRestore(); break;
+      case 'chip': catFilter = b.dataset.cat; renderFreezer(); break;
+      case 'clearsearch': query = ''; $('#q').value = ''; catFilter = 'All'; renderFreezer(); break;
+      case 'reset': confirmSheet('Clear everything?', 'This deletes every item and the whole history. You can undo right after, but not later.', 'Clear everything', true,
+        () => mutate(() => { data = {items:[], history:[]}; }, 'Cleared all items and history')); break;
+    }
+    return;
+  }
+  const nb = e.target.closest('.nav button');
+  if (nb){ view = nb.dataset.view; render(); window.scrollTo(0,0); }
+});
+$('#q').addEventListener('input', e => { query = e.target.value; renderFreezer(); });
+$('#sort').addEventListener('change', e => { sortBy = e.target.value; renderFreezer(); });
+
+/* ---------- install and offline ---------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#installBar').hidden = false; });
+$('#installBtn').addEventListener('click', async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch (e) {}
+  installEvt = null; $('#installBar').hidden = true;
+});
+window.addEventListener('appinstalled', () => { $('#installBar').hidden = true; });
+if ('serviceWorker' in navigator && location.protocol === 'https:'){
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.error('Offline setup failed:', err)));
+}
+
+load();
+</script>
+</body>
+</html>
